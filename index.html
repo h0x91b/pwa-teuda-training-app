@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="ru">
+    <head>
+        <meta charset="utf-8" />
+        <meta
+            name="viewport"
+            content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=yes"
+        />
+        <meta name="theme-color" content="#f5f0eb" />
+        <link rel="manifest" href="./manifest.json" />
+        <title>Тренажёр охранника</title>
+        <style>
+            * {
+                box-sizing: border-box;
+                -webkit-tap-highlight-color: transparent;
+            }
+            html, body {
+                margin: 0;
+                padding: 0;
+                height: 100dvh;
+                overflow: hidden;
+                background: #f5f0eb;
+                color: #1a1a1a;
+                font-family: system-ui, -apple-system, Arial, sans-serif;
+            }
+            body {
+                display: flex;
+                justify-content: center;
+            }
+
+            .wrap {
+                width: min(600px, 100%);
+                height: 100dvh;
+                display: flex;
+                flex-direction: column;
+                padding: max(6px, env(safe-area-inset-top)) 10px
+                    max(4px, env(safe-area-inset-bottom));
+            }
+
+            /* --- Top bar: progress + score in one row --- */
+            .topbar {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                padding: 4px 0;
+                flex-shrink: 0;
+            }
+            .progress-text {
+                font-size: 14px;
+                font-weight: 700;
+                color: #555;
+                white-space: nowrap;
+            }
+            .progress-bar {
+                flex: 1;
+                height: 6px;
+                background: #e0d8cf;
+                border-radius: 99px;
+                overflow: hidden;
+            }
+            .progress-fill {
+                height: 100%;
+                background: #4caf50;
+                border-radius: 99px;
+                transition: width 0.3s;
+            }
+            .score {
+                font-size: 13px;
+                color: #888;
+                white-space: nowrap;
+            }
+            .score b { color: #2e7d32; }
+            .score .wrong { color: #c62828; }
+
+            /* --- Card: fills remaining space --- */
+            .card {
+                flex: 1;
+                min-height: 0;
+                background: #fff;
+                border-radius: 16px;
+                padding: 12px 14px;
+                box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+                display: flex;
+                flex-direction: column;
+                margin: 4px 0;
+            }
+
+            /* --- Scrollable question area --- */
+            .q-scroll {
+                flex: 1;
+                min-height: 0;
+                overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+                padding-bottom: 4px;
+            }
+            .q-translit-label {
+                font-size: clamp(11px, 1.4dvh, 13px);
+                color: #aaa;
+                font-weight: 600;
+                margin-bottom: 2px;
+            }
+            .q-translit {
+                font-size: clamp(19px, 2.6dvh, 28px);
+                line-height: 1.3;
+                font-weight: 700;
+                color: #1a1a1a;
+                margin-bottom: clamp(4px, 0.8dvh, 10px);
+            }
+            .q-he-label {
+                font-size: clamp(11px, 1.4dvh, 13px);
+                color: #aaa;
+                font-weight: 600;
+                margin-bottom: 2px;
+            }
+            .q-he {
+                direction: rtl;
+                text-align: right;
+                font-size: clamp(19px, 2.5dvh, 26px);
+                line-height: 1.3;
+                font-weight: 600;
+                color: #2a2a2a;
+                padding: 8px 10px;
+                background: #faf7f3;
+                border-radius: 12px;
+                border: 2px solid #d8cfc4;
+            }
+            .q-ru-label {
+                font-size: clamp(11px, 1.4dvh, 13px);
+                color: #aaa;
+                font-weight: 600;
+                margin: 4px 0 2px;
+            }
+            .q-ru {
+                font-size: clamp(14px, 1.9dvh, 20px);
+                line-height: 1.3;
+                color: #666;
+                padding: 6px 10px;
+                background: #f4f1ed;
+                border-radius: 8px;
+            }
+
+            /* --- Feedback (inside scroll area) --- */
+            .feedback {
+                margin-top: 6px;
+                padding: 10px;
+                border-radius: 12px;
+                font-size: clamp(15px, 2dvh, 19px);
+                line-height: 1.35;
+            }
+            .feedback.correct {
+                background: #e8f5e9;
+                border: 2px solid #a5d6a7;
+                color: #1b5e20;
+                text-align: center;
+            }
+            .feedback.wrong {
+                background: #fff3e0;
+                border: 2px solid #ffcc80;
+                color: #33302b;
+            }
+            .feedback .answer-line {
+                font-weight: 700;
+                font-size: clamp(16px, 2.1dvh, 20px);
+                margin-bottom: 4px;
+            }
+            .feedback .explain {
+                font-size: clamp(14px, 1.9dvh, 18px);
+                line-height: 1.4;
+            }
+
+            /* --- Fixed buttons at card bottom --- */
+            .card-buttons {
+                flex-shrink: 0;
+                padding-top: 8px;
+            }
+            .answers {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 10px;
+            }
+            .abtn {
+                border: none;
+                border-radius: 14px;
+                padding: clamp(10px, 1.4dvh, 16px) 8px clamp(8px, 1.2dvh, 12px);
+                font-size: clamp(30px, 4.2dvh, 40px);
+                font-weight: 800;
+                cursor: pointer;
+                touch-action: manipulation;
+                transition: transform 0.1s, opacity 0.15s;
+                line-height: 1.1;
+            }
+            .abtn:active { transform: scale(0.97); }
+            .abtn:disabled { opacity: 0.45; cursor: default; }
+            .abtn:disabled:active { transform: none; }
+            .abtn-yes {
+                background: #e8f5e9;
+                color: #2e7d32;
+                border: 2px solid #a5d6a7;
+            }
+            .abtn-no {
+                background: #fce4ec;
+                color: #c62828;
+                border: 2px solid #ef9a9a;
+            }
+            .abtn sub {
+                display: block;
+                font-size: clamp(12px, 1.5dvh, 15px);
+                font-weight: 600;
+                opacity: 0.5;
+                margin-top: 2px;
+            }
+            .next-btn {
+                display: block;
+                width: 100%;
+                margin-top: 8px;
+                padding: clamp(10px, 1.4dvh, 16px);
+                border: none;
+                border-radius: 14px;
+                font-size: clamp(18px, 2.4dvh, 22px);
+                font-weight: 700;
+                background: #1565c0;
+                color: #fff;
+                cursor: pointer;
+                touch-action: manipulation;
+            }
+            .next-btn:active { background: #0d47a1; }
+
+            /* --- Tiny bottom toolbar --- */
+            .toolbar {
+                flex-shrink: 0;
+                display: flex;
+                justify-content: center;
+                gap: 16px;
+                padding: 4px 0 2px;
+            }
+            .tool-btn {
+                border: none;
+                background: none;
+                color: #aaa;
+                font-size: 12px;
+                font-weight: 600;
+                cursor: pointer;
+                touch-action: manipulation;
+                padding: 4px 6px;
+                text-decoration: underline;
+                text-underline-offset: 2px;
+            }
+            .tool-btn:active { color: #666; }
+
+            /* --- Results (scrollable) --- */
+            .results-wrap {
+                flex: 1;
+                min-height: 0;
+                overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+            .results { text-align: center; }
+            .results .big {
+                font-size: 48px;
+                font-weight: 800;
+                margin: 10px 0;
+            }
+            .results .big.pass { color: #2e7d32; }
+            .results .big.fail { color: #c62828; }
+            .results .sub-text {
+                font-size: 18px;
+                color: #666;
+                margin-bottom: 16px;
+            }
+            .mistake-item {
+                text-align: left;
+                background: #fff8f0;
+                border: 1px solid #ffe0b2;
+                border-radius: 12px;
+                padding: 12px;
+                margin-bottom: 8px;
+                font-size: 15px;
+                line-height: 1.4;
+            }
+            .mistake-item .mq { font-weight: 600; margin-bottom: 4px; }
+            .mistake-item .ma { color: #c62828; font-size: 14px; }
+            .mistake-item .me { color: #555; font-size: 14px; margin-top: 3px; }
+
+            .hidden { display: none !important; }
+        </style>
+    </head>
+    <body>
+        <div class="wrap">
+            <div class="topbar">
+                <span id="progressText" class="progress-text">1/50</span>
+                <div class="progress-bar">
+                    <div id="progressFill" class="progress-fill" style="width:2%"></div>
+                </div>
+                <span class="score">
+                    <b id="scoreOk">0</b>/<span class="wrong" id="scoreErr">0</span>
+                </span>
+            </div>
+
+            <div id="questionCard" class="card">
+                <div class="q-scroll">
+                    <div class="q-translit-label">Читается:</div>
+                    <div id="qTranslit" class="q-translit">Загрузка...</div>
+                    <div class="q-he-label">На иврите:</div>
+                    <div id="qHe" class="q-he"></div>
+                    <div class="q-ru-label">Перевод:</div>
+                    <div id="qRu" class="q-ru"></div>
+                    <div id="feedback" class="feedback hidden"></div>
+                </div>
+                <div class="card-buttons">
+                    <div class="answers">
+                        <button id="btnYes" class="abtn abtn-yes">כן<sub>ДА</sub></button>
+                        <button id="btnNo" class="abtn abtn-no">לא<sub>НЕТ</sub></button>
+                    </div>
+                    <button id="btnNext" class="next-btn hidden">Дальше</button>
+                </div>
+            </div>
+
+            <div id="resultsCard" class="card hidden">
+                <div class="results-wrap" id="resultsWrap"></div>
+            </div>
+
+            <div class="toolbar">
+                <button id="btnExam" class="tool-btn">Экзамен</button>
+                <button id="btnReset" class="tool-btn">Сброс</button>
+            </div>
+        </div>
+
+        <script src="./app.js"></script>
+        <script>
+            if ("serviceWorker" in navigator) {
+                window.addEventListener("load", () =>
+                    navigator.serviceWorker.register("./sw.js"),
+                );
+            }
+        </script>
+    </body>
+</html>
